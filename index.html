@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kerala Village &amp; Cadastral Downloader</title>
+<title>India Village &amp; Cadastral Downloader</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 :root{--bg:#fbfaf7;--fg:#1c2b2a;--mut:#6b7a78;--ln:#d9dfdc;--ac:#0b6e5f;--pn:#f0f3f1}
@@ -9,10 +9,10 @@
 *{box-sizing:border-box}html,body{height:100%;margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
 html,body{overflow:hidden}
 #app{position:relative;display:flex;height:100%;height:100dvh}
-#side{width:380px;max-width:100%;flex:none;overflow:auto;padding:14px;border-right:1px solid var(--ln);background:var(--bg);transition:margin-left .2s;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-#app.hide #side{margin-left:-380px}
+#side{width:400px;max-width:100%;flex:none;overflow:auto;padding:14px;border-right:1px solid var(--ln);background:var(--bg);transition:margin-left .2s;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+#app.hide #side{margin-left:-400px}
 #map{flex:1;min-width:0;height:100%}
-#tog{position:absolute;z-index:5;top:10px;left:392px;box-shadow:0 2px 8px #0003;font-weight:600;transition:left .2s,bottom .2s}
+#tog{position:absolute;z-index:5;top:10px;left:412px;box-shadow:0 2px 8px #0003;font-weight:600;transition:left .2s,bottom .2s}
 #app.hide #tog{left:10px}
 #drawbar{position:absolute;z-index:6;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:6px;box-shadow:0 2px 8px #0003}
 #dcount{font-size:12px;color:var(--mut);min-width:44px;text-align:center}
@@ -38,6 +38,7 @@ a.osm{color:var(--ac);text-decoration:none;font-weight:500}
 a.osm:hover{text-decoration:underline}
 .hint{font-size:11px;color:var(--mut);margin-top:4px}
 .note{font-size:11px;color:var(--mut);margin-top:8px;padding:8px;background:var(--pn);border-radius:6px;border:1px solid var(--ln)}
+select#state{width:100%;max-width:100%}
 @media(max-width:760px){
 #side{position:absolute;left:0;right:0;bottom:0;width:100%;height:55vh;height:55dvh;z-index:4;border-right:0;border-top:1px solid var(--ln);border-radius:14px 14px 0 0;box-shadow:0 -4px 16px #0003;padding-bottom:calc(14px + env(safe-area-inset-bottom));transition:transform .2s}
 #app.hide #side{margin-left:0;transform:translateY(105%)}
@@ -47,10 +48,17 @@ a.osm:hover{text-decoration:underline}
 }
 </style></head>
 <body><div id="app"><div id="side">
-<h1>Kerala Village &amp; Cadastral</h1>
-<div class="sub">Bhuvan Panchayat village boundaries + Kerala cadastral parcels.
-Data via indianopenmaps (Bhuvan / Datameet). Works on the map you see — no Overpass server.
-<a class="osm" id="osmlink" href="https://bhuvanpanchayat.nrsc.gov.in/" target="_blank" rel="noopener">Open Bhuvan Panchayat ↗</a></div>
+<h1>India Village &amp; Cadastral</h1>
+<div class="sub">All-India village boundaries (Bhuvan Panchayat) + state cadastral parcels where available.
+Data via indianopenmaps (Bhuvan / state GIS / Datameet).
+<a class="osm" href="https://bhuvanpanchayat.nrsc.gov.in/" target="_blank" rel="noopener">Bhuvan Panchayat ↗</a></div>
+
+<h2>0. State (for cadastral)</h2>
+<div class="sub">Village layer works for all India. Cadastral is state-specific — pick a state that has open tiles.</div>
+<select id="state" aria-label="State for cadastral">
+  <option value="">— Select state for cadastral —</option>
+</select>
+<div class="hint" id="sthint">Village is always available. Cadastral loads after you pick a state.</div>
 
 <h2>1. Area (optional)</h2>
 <label class="drop" id="drop">Drop a KML, KMZ, GeoJSON or zipped Shapefile boundary here, or tap to choose
@@ -64,12 +72,12 @@ Data via indianopenmaps (Bhuvan / Datameet). Works on the map you see — no Ove
 <div class="hint" id="drawhint" hidden>Click on the map to add points. Double-click or press “Finish polygon” when done.</div>
 
 <h2>2. Collect layers</h2>
-<div class="sub">Zoom in (cadastral best at z≥12). Whatever is on screen is collected. Village max z=12, cadastral max z=13.</div>
+<div class="sub">Zoom in for detail (cadastral often needs z≥12). Pan to collect, or scan a boundary.</div>
 <div class="row"><label><input type="checkbox" id="auto" checked> Auto-collect while I pan</label></div>
 <div class="row"><button id="now">Collect this view</button><button class="p" id="scan" disabled>Scan whole boundary</button><button id="stop" hidden>Stop</button><button id="reset">Reset</button></div>
 
 <h2>3. Layers found</h2>
-<div class="sub">Tick layers to download. You can select multiple.</div>
+<div class="sub">Tick layers to download.</div>
 <div id="layers"></div>
 <div class="row"><button id="all">Select all</button><button id="none">Select none</button></div>
 
@@ -86,9 +94,9 @@ Data via indianopenmaps (Bhuvan / Datameet). Works on the map you see — no Ove
 <div class="row"><button class="p" id="dl">Download selected</button></div>
 <div id="log" role="status"></div>
 <div class="note">
-<strong>Source:</strong> Village = Bhuvan Panchayat (SISDP). Cadastral = Bhuvan Kerala parcels (survey/par_num).
-Lines/polygons may be cut at tile edges. A boundary keeps every feature with at least one vertex inside it.
-Attribution: © Bhuvan / NRSC / ISRO · Collected by Datameet · Base map © OpenStreetMap
+<strong>Village:</strong> Bhuvan Panchayat (all India).<br>
+<strong>Cadastral:</strong> only states listed above have open vector tiles. Coverage can be partial.<br>
+Attribution: © Bhuvan/NRSC/ISRO &amp; state GIS · Datameet · Base © OpenStreetMap
 </div>
 </div><div id="map"></div>
 <button id="tog" type="button" aria-expanded="true">Hide panel</button>
@@ -107,51 +115,112 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const eq=(a,b)=>a[0]===b[0]&&a[1]===b[1];
 const EMPTY={type:'FeatureCollection',features:[]};
 
-// Layers: source-layer ids from indianopenmaps tilejson
+// State cadastral sources (path under /not-so-open/cadastrals/, source-layer id, maxzoom, center)
+const STATES=[
+  {id:'andhra-pradesh',name:'Andhra Pradesh',path:'andhra-pradesh/apsac',sl:'APSAC_AP_Cadastrals',mz:13,center:[79.7,15.9],zoom:7},
+  {id:'assam',name:'Assam',path:'assam/bhuvan',sl:'Bhuvan_Assam_Cadastrals',mz:14,center:[92.9,26.2],zoom:7},
+  {id:'bihar',name:'Bihar (NCOG)',path:'bihar/ncog',sl:'NCOG_Bihar_Cadastrals',mz:15,center:[85.5,25.6],zoom:7},
+  {id:'bihar-matri',name:'Bihar (Matribhoomi)',path:'bihar/matribhoomi',sl:'Matribhoomi_BH_Cadastrals',mz:15,center:[85.5,25.6],zoom:7},
+  {id:'chhattisgarh',name:'Chhattisgarh (Bhuvan)',path:'chhattisgarh/bhuvan',sl:'Bhuvan_Chhattisgarh_Cadastrals',mz:14,center:[81.9,21.3],zoom:7},
+  {id:'chhattisgarh-cg',name:'Chhattisgarh (CGGIS partial)',path:'chhattisgarh/cggis',sl:'CGGIS_Chhattisgarh_Cadastrals_Partial_20261105',mz:14,center:[81.9,21.3],zoom:7},
+  {id:'goa',name:'Goa',path:'goa/bhunaksha',sl:'Goa_Bhunaksha_Cadastrals',mz:16,center:[74.0,15.3],zoom:10},
+  {id:'gujarat',name:'Gujarat',path:'gujarat/ncog',sl:'NCOG_Gujarat_Cadastrals',mz:13,center:[71.2,22.3],zoom:7},
+  {id:'jharkhand',name:'Jharkhand',path:'jharkhand/jsac',sl:'JSAC_JH_Cadastrals',mz:15,center:[85.3,23.6],zoom:7},
+  {id:'karnataka',name:'Karnataka',path:'karnataka/kgismaps',sl:'KGISMAPS_KN_Cadastrals',mz:13,center:[76.5,14.5],zoom:7},
+  {id:'kerala',name:'Kerala',path:'kerala/bhuvan',sl:'Bhuvan_Kerala_Cadastrals',mz:13,center:[76.3,10.5],zoom:8},
+  {id:'manipur',name:'Manipur',path:'manipur/marsac',sl:'MARSAC_MN_Cadastrals',mz:15,center:[93.9,24.7],zoom:8},
+  {id:'odisha',name:'Odisha',path:'odisha/odisha4kgeo',sl:'Odisha4kgeo_OD_Cadastrals',mz:14,center:[84.4,20.3],zoom:7},
+  {id:'punjab',name:'Punjab (PunjabGIS)',path:'punjab/punjabgis',sl:'PunjabGIS_PB_Cadastrals',mz:13,center:[75.4,31.1],zoom:8},
+  {id:'punjab-ncog',name:'Punjab (NCOG)',path:'punjab/ncog',sl:'NCOG_Punjab_Cadastrals',mz:12,center:[75.4,31.1],zoom:8},
+  {id:'rajasthan',name:'Rajasthan (Rajdharaa)',path:'rajasthan/rajdharaa',sl:'Rajdharaa_RJ_Cadastrals',mz:15,center:[74.2,26.9],zoom:7},
+  {id:'rajasthan-ncog',name:'Rajasthan (NCOG)',path:'rajasthan/ncog',sl:'NCOG_Rajasthan_Cadastrals',mz:15,center:[74.2,26.9],zoom:7},
+  {id:'tamil-nadu',name:'Tamil Nadu',path:'tamil-nadu/tngis',sl:'TNGIS_TN_Cadastrals',mz:14,center:[78.7,11.1],zoom:7},
+  {id:'tripura',name:'Tripura (NESDR)',path:'tripura/nesdr',sl:'NESDR_Tripura_Cadastrals',mz:15,center:[91.7,23.8],zoom:9},
+  {id:'tripura-matri',name:'Tripura (Matribhoomi)',path:'tripura/matribhoomi',sl:'Matribhoomi_Tripura_Cadastrals',mz:14,center:[91.7,23.8],zoom:9},
+  {id:'uttar-pradesh',name:'Uttar Pradesh',path:'uttar-pradesh/ncog',sl:'NCOG_UttarPradesh_Cadastrals',mz:14,center:[80.9,26.8],zoom:7},
+  {id:'west-bengal',name:'West Bengal',path:'west-bengal/bhuvan',sl:'Bhuvan_WestBengal_Cadastrals',mz:14,center:[87.9,23.5],zoom:7}
+];
+
+// Layer defs (village always; cadastral switches with state)
 const D=[
-  {id:'village',n:'Village boundaries (Bhuvan v3)',sl:'bhuvan_villages',src:'villages',c:'#7c3aed',maxz:12},
-  {id:'cadastral',n:'Cadastral parcels (Kerala)',sl:'Bhuvan_Kerala_Cadastrals',src:'cadastral',c:'#b45309',maxz:13}
+  {id:'village',n:'Village boundaries (all India)',sl:'bhuvan_villages',src:'villages',c:'#7c3aed'},
+  {id:'cadastral',n:'Cadastral parcels (select state)',sl:null,src:'cadastral',c:'#b45309'}
 ];
 const S={};D.forEach(d=>S[d.id]=new Map());
-let POLY=[],AREANAME='kerala',busy=false,cancel=false,ready=false;
+let POLY=[],AREANAME='india',busy=false,cancel=false,ready=false;
 let drawing=false, drawPts=[];
+let currentState=null;
+
+// fill state select
+const sel=$('state');
+STATES.forEach(s=>{
+  const o=document.createElement('option');
+  o.value=s.id;o.textContent=s.name;sel.appendChild(o);
+});
 
 const map=new maplibregl.Map({
   container:'map',
   style:{version:8,
     sources:{
       osm:{type:'raster',tiles:['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19,
-        attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'},
+        attribution:'© OpenStreetMap'},
       villages:{
         type:'vector',
         tiles:['https://indianopenmaps.com/not-so-open/villages/bhuvan/{z}/{x}/{y}.pbf'],
         minzoom:0,maxzoom:12,
         attribution:'Bhuvan Panchayat · Datameet'
-      },
-      cadastral:{
-        type:'vector',
-        tiles:['https://indianopenmaps.com/not-so-open/cadastrals/kerala/bhuvan/{z}/{x}/{y}.pbf'],
-        minzoom:0,maxzoom:13,
-        attribution:'Bhuvan Kerala · Datameet'
       }
     },
     layers:[
       {id:'osm',type:'raster',source:'osm'},
-      // visible outline of villages
       {id:'v-fill',type:'fill',source:'villages','source-layer':'bhuvan_villages',
-        paint:{'fill-color':'#7c3aed','fill-opacity':0.08}},
+        paint:{'fill-color':'#7c3aed','fill-opacity':0.06}},
       {id:'v-line',type:'line',source:'villages','source-layer':'bhuvan_villages',
-        paint:{'line-color':'#7c3aed','line-width':1.5}},
-      // cadastral parcels
-      {id:'c-fill',type:'fill',source:'cadastral','source-layer':'Bhuvan_Kerala_Cadastrals',
-        paint:{'fill-color':'#b45309','fill-opacity':0.12}},
-      {id:'c-line',type:'line',source:'cadastral','source-layer':'Bhuvan_Kerala_Cadastrals',
-        paint:{'line-color':'#b45309','line-width':0.8}}
+        paint:{'line-color':'#7c3aed','line-width':1.2}}
     ]
   },
-  center:[76.27,10.53],zoom:10,maxBounds:[[74.5,8.0],[77.8,13.0]]
+  center:[78.96,22.59],zoom:4.5
 });
 map.addControl(new maplibregl.NavigationControl());
+
+function removeCadastralLayers(){
+  ['c-fill','c-line'].forEach(id=>{if(map.getLayer(id))map.removeLayer(id)});
+  if(map.getSource('cadastral'))map.removeSource('cadastral');
+  D[1].sl=null;
+  D[1].n='Cadastral parcels (select state)';
+  S.cadastral.clear();
+  refreshUI();showSel();
+}
+
+function loadCadastral(st){
+  removeCadastralLayers();
+  if(!st){currentState=null;$('sthint').textContent='Village is always available. Cadastral loads after you pick a state.';return}
+  currentState=st;
+  const url=`https://indianopenmaps.com/not-so-open/cadastrals/${st.path}/{z}/{x}/{y}.pbf`;
+  map.addSource('cadastral',{
+    type:'vector',
+    tiles:[url],
+    minzoom:0,maxzoom:st.mz,
+    attribution:st.name+' cadastral · Datameet'
+  });
+  map.addLayer({id:'c-fill',type:'fill',source:'cadastral','source-layer':st.sl,
+    paint:{'fill-color':'#b45309','fill-opacity':0.12}});
+  map.addLayer({id:'c-line',type:'line',source:'cadastral','source-layer':st.sl,
+    paint:{'line-color':'#b45309','line-width':0.7}});
+  D[1].sl=st.sl;
+  D[1].n='Cadastral — '+st.name;
+  S.cadastral.clear();
+  refreshUI();
+  map.flyTo({center:st.center,zoom:st.zoom});
+  $('sthint').textContent=`Cadastral: ${st.name} (max z=${st.mz}). Zoom in and collect.`;
+  log('Loaded cadastral for '+st.name+'. Zoom in and pan to collect parcels.');
+}
+
+sel.onchange=()=>{
+  const st=STATES.find(s=>s.id===sel.value);
+  loadCadastral(st||null);
+};
+
 map.on('load',()=>{
   map.addSource('area',{type:'geojson',data:EMPTY});
   map.addLayer({id:'area-line',type:'line',source:'area',paint:{'line-color':'#f59e0b','line-width':3,'line-dasharray':[2,1]}});
@@ -163,19 +232,11 @@ map.on('load',()=>{
   map.addSource('draw',{type:'geojson',data:EMPTY});
   map.addLayer({id:'draw-line',type:'line',source:'draw',paint:{'line-color':'#0b6e5f','line-width':2.5,'line-dasharray':[1.5,1]}});
   map.addLayer({id:'draw-pts',type:'circle',source:'draw',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#0b6e5f','circle-radius':5,'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
-  ready=true;log('Map ready. Zoom to your area (z≥12 for cadastral detail). Draw or upload a boundary if needed.');
-  updateOsmLink();
+  ready=true;log('Map ready. Village layer is on for all India. Select a state for cadastral.');
 });
-map.on('moveend',updateOsmLink);
 map.on('idle',()=>{if(ready&&$('auto').checked&&!busy&&!drawing)collect()});
 
-function updateOsmLink(){
-  if(!ready)return;
-  const c=map.getCenter(),z=Math.round(map.getZoom());
-  $('osmlink').href=`https://bhuvanpanchayat.nrsc.gov.in/`;
-}
-
-/* ---------- panel hide / show ---------- */
+/* ---------- panel ---------- */
 const app=$('app'),tog=$('tog');
 const mobile=()=>matchMedia('(max-width:760px)').matches;
 function setPanel(open){
@@ -204,14 +265,11 @@ function setBoundaryFromRing(ring){
   const xs=r.map(c=>c[0]),ys=r.map(c=>c[1]);
   POLY=[{r,b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]}];
   AREANAME='drawn_area';
-  map.getSource('area').setData({
-    type:'FeatureCollection',
-    features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[r]}}]
-  });
+  map.getSource('area').setData({type:'FeatureCollection',features:[{type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[r]}}]});
   const bb=bbox();
   map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:40,maxZoom:15});
   $('scan').disabled=false;
-  log('Boundary drawn. Use “Scan whole boundary” or pan to collect layers.');
+  log('Boundary drawn. Use “Scan whole boundary” or pan to collect.');
   return true;
 }
 
@@ -228,13 +286,13 @@ async function loadFile(f){
     fc.features.forEach(f=>{const g=f.geometry;if(!g)return;
       (g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[]).forEach(p=>{
         const r=p[0],xs=r.map(c=>c[0]),ys=r.map(c=>c[1]);POLY.push({r,b:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]})})});
-    if(!POLY.length){log('This file has no polygon. Please upload an area boundary.');return}
+    if(!POLY.length){log('This file has no polygon.');return}
     AREANAME=f.name.replace(/\.[^.]+$/,'');
     map.getSource('area').setData({type:'FeatureCollection',features:POLY.map(P=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[P.r]}}))});
     const bb=bbox();map.fitBounds([[bb[0],bb[1]],[bb[2],bb[3]]],{padding:30,maxZoom:14});
     $('scan').disabled=false;
-    log('Boundary loaded. Use "Scan whole boundary" to collect it all, or pan around yourself.');
-  }catch(e){log('Could not read this file: '+e.message)}
+    log('Boundary loaded. Scan or pan to collect.');
+  }catch(e){log('Could not read file: '+e.message)}
 }
 const bbox=()=>[Math.min(...POLY.map(P=>P.b[0])),Math.min(...POLY.map(P=>P.b[1])),Math.max(...POLY.map(P=>P.b[2])),Math.max(...POLY.map(P=>P.b[3]))];
 const inB=g=>!POLY.length||coords(g).some(c=>POLY.some(P=>c[0]>=P.b[0]&&c[0]<=P.b[2]&&c[1]>=P.b[1]&&c[1]<=P.b[3]&&inside(c,P.r)));
@@ -244,14 +302,12 @@ dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};
 dz.ondragleave=()=>dz.classList.remove('on');
 dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');e.dataTransfer.files[0]&&loadFile(e.dataTransfer.files[0])};
 $('clear').onclick=()=>{
-  stopDraw();
-  POLY=[];
+  stopDraw();POLY=[];
   if(ready){map.getSource('area').setData(EMPTY);map.getSource('draw').setData(EMPTY)}
-  $('scan').disabled=true;
-  log('Boundary removed.');
+  $('scan').disabled=true;log('Boundary removed.');
 };
 
-/* ---------- draw boundary ---------- */
+/* ---------- draw ---------- */
 function updateDrawPreview(){
   if(!drawPts.length){map.getSource('draw').setData(EMPTY);return}
   const feats=drawPts.map(p=>({type:'Feature',geometry:{type:'Point',coordinates:p},properties:{}}));
@@ -265,83 +321,65 @@ function updateDrawPreview(){
 function startDraw(){
   if(drawing)return;
   drawing=true;drawPts=[];
-  $('draw').classList.add('active');
-  $('finish').hidden=false;
-  $('canceldraw').hidden=false;
-  $('drawhint').hidden=false;
-  map.getCanvas().style.cursor='crosshair';
-  map.getSource('draw').setData(EMPTY);
+  $('draw').classList.add('active');$('finish').hidden=false;$('canceldraw').hidden=false;$('drawhint').hidden=false;
+  map.getCanvas().style.cursor='crosshair';map.getSource('draw').setData(EMPTY);
   $('drawbar').hidden=false;$('dcount').textContent='0 pts';
-  if(mobile())setPanel(false);
-  log('Draw mode: tap/click to add points. Use Finish when done.');
+  if(mobile())setPanel(false);log('Draw mode: click points, then Finish.');
 }
 function stopDraw(){
   drawing=false;drawPts=[];
-  $('draw').classList.remove('active');
-  $('finish').hidden=true;
-  $('canceldraw').hidden=true;
-  $('drawhint').hidden=true;
-  $('drawbar').hidden=true;
+  $('draw').classList.remove('active');$('finish').hidden=true;$('canceldraw').hidden=true;$('drawhint').hidden=true;$('drawbar').hidden=true;
   if(ready){map.getCanvas().style.cursor='';map.getSource('draw').setData(EMPTY)}
   if(mobile())setPanel(true);
 }
-function finishDraw(){
-  if(drawPts.length<3){log('Add at least 3 points.');return}
-  setBoundaryFromRing(drawPts);
-  stopDraw();
-}
+function finishDraw(){if(drawPts.length<3){log('Need ≥3 points.');return}setBoundaryFromRing(drawPts);stopDraw()}
 $('draw').onclick=()=>{if(drawing)stopDraw();else startDraw()};
-$('finish').onclick=finishDraw;
-$('canceldraw').onclick=()=>{stopDraw();log('Drawing cancelled.')};
-$('dfin').onclick=finishDraw;
-$('dcancel').onclick=()=>{stopDraw();log('Drawing cancelled.')};
+$('finish').onclick=finishDraw;$('canceldraw').onclick=()=>{stopDraw();log('Cancelled.')};
+$('dfin').onclick=finishDraw;$('dcancel').onclick=()=>{stopDraw();log('Cancelled.')};
 $('dundo').onclick=()=>{if(drawPts.length){drawPts.pop();updateDrawPreview();$('dcount').textContent=drawPts.length+' pts'}};
-
 map.on('click',e=>{
   if(!drawing)return;
-  drawPts.push([e.lngLat.lng,e.lngLat.lat]);
-  updateDrawPreview();
+  drawPts.push([e.lngLat.lng,e.lngLat.lat]);updateDrawPreview();
   $('dcount').textContent=drawPts.length+' pts';
-  log('Points: '+drawPts.length+' (need ≥3). Double-click or Finish when ready.');
 });
 map.on('dblclick',e=>{
-  if(!drawing)return;
-  e.preventDefault();
-  if(drawPts.length>1){
-    const last=drawPts[drawPts.length-1],prev=drawPts[drawPts.length-2];
-    if(Math.abs(last[0]-prev[0])<1e-8&&Math.abs(last[1]-prev[1])<1e-8)drawPts.pop();
-  }
+  if(!drawing)return;e.preventDefault();
+  if(drawPts.length>1){const last=drawPts[drawPts.length-1],prev=drawPts[drawPts.length-2];
+    if(Math.abs(last[0]-prev[0])<1e-8&&Math.abs(last[1]-prev[1])<1e-8)drawPts.pop()}
   finishDraw();
 });
 
-/* ---------- collect from loaded tiles ---------- */
+/* ---------- collect ---------- */
 const r6=c=>c[0].toFixed(6)+','+c[1].toFixed(6);
 function key(d,p,g){
   const c=coords(g);
-  const idPart = p.v_code || p.par_num || p.v_name || '';
+  const idPart=p.v_code||p.par_num||p.parcel_num||p.Parcel_num||p.Survey||p.survey_number||p.KIDE||p.kid||p.dag_no||p.v_name||'';
   return d.id+'|'+idPart+'|'+g.type+'|'+c.length+'|'+r6(c[0])+'|'+r6(c[c.length>>1])+'|'+r6(c[c.length-1]);
 }
 function collect(){
   if(!ready)return 0;
   let added=0;
   for(const d of D){
-    const feats=map.querySourceFeatures(d.src,{sourceLayer:d.sl});
+    if(!d.sl)continue;
+    if(d.id==='cadastral'&&!map.getSource('cadastral'))continue;
+    let feats=[];
+    try{feats=map.querySourceFeatures(d.src,{sourceLayer:d.sl})}catch(e){continue}
     for(const f of feats){
-      const p=f.properties||{}, g=f.geometry;
+      const p=f.properties||{},g=f.geometry;
       if(!g||!g.coordinates||!inB(g))continue;
       const k=key(d,p,g);if(S[d.id].has(k))continue;
-      // normalize useful properties
-      const props={...p, layer_name:d.n};
+      const props={...p,layer_name:d.n};
       if(d.id==='village'){
-        props.name = p.v_name || '';
-        props.village_code = p.v_code || '';
-        props.gp_name = p.gp_name || '';
-        props.block = p.b_name || '';
-        props.district = p.d_name || '';
-        props.state = p.s_name || '';
+        props.name=p.v_name||'';
+        props.village_code=p.v_code||'';
+        props.gp_name=p.gp_name||'';
+        props.block=p.b_name||'';
+        props.district=p.d_name||'';
+        props.state=p.s_name||'';
       } else {
-        props.name = p.par_num || '';
-        props.survey_no = p.par_num || '';
+        props.name=p.par_num||p.parcel_num||p.Parcel_num||p.Survey||p.survey_number||p.dag_no||p.KIDE||p.kid||'';
+        props.survey_no=props.name;
+        if(currentState)props.state_layer=currentState.name;
       }
       S[d.id].set(k,{type:'Feature',properties:props,geometry:g});
       added++;
@@ -350,20 +388,34 @@ function collect(){
   if(added){refreshUI();showSel()}
   return added;
 }
-function refreshUI(){D.forEach(d=>{const n=S[d.id].size;$('n_'+d.id).textContent=n.toLocaleString();$('r_'+d.id).classList.toggle('z',!n);$('c_'+d.id).disabled=!n})}
-$('layers').innerHTML=D.map(d=>'<label class="lay z" id="r_'+d.id+'"><input type="checkbox" id="c_'+d.id+'" disabled><i style="background:'+d.c+'"></i><span>'+d.n+'</span><b id="n_'+d.id+'">0</b></label>').join('');
+function refreshUI(){
+  D.forEach(d=>{
+    const n=S[d.id].size;
+    const el=$('n_'+d.id);if(el)el.textContent=n.toLocaleString();
+    const r=$('r_'+d.id);if(r)r.classList.toggle('z',!n);
+    const c=$('c_'+d.id);if(c)c.disabled=!n;
+  });
+}
+$('layers').innerHTML=D.map(d=>'<label class="lay z" id="r_'+d.id+'"><input type="checkbox" id="c_'+d.id+'" disabled><i style="background:'+d.c+'"></i><span id="ln_'+d.id+'">'+d.n+'</span><b id="n_'+d.id+'">0</b></label>').join('');
+// update layer name label when cadastral state changes
+const _origLoad=loadCadastral;
+loadCadastral=function(st){
+  _origLoad(st);
+  const ln=$('ln_cadastral');
+  if(ln)ln.textContent=D[1].n;
+};
 $('layers').onchange=showSel;
 const picked=()=>D.filter(d=>$('c_'+d.id).checked&&S[d.id].size);
 function showSel(){
   if(!ready)return;
   map.getSource('sel').setData({type:'FeatureCollection',features:picked().flatMap(d=>[...S[d.id].values()].map(f=>({type:'Feature',geometry:f.geometry,properties:{_c:d.c}})))});
 }
-$('now').onclick=()=>{log('Collected '+collect()+' new features.')};
-$('reset').onclick=()=>{D.forEach(d=>{S[d.id].clear();$('c_'+d.id).checked=false;$('n_'+d.id).textContent='0';$('r_'+d.id).classList.add('z');$('c_'+d.id).disabled=true});showSel();log('Collected data cleared.')};
+$('now').onclick=()=>log('Collected '+collect()+' new features.');
+$('reset').onclick=()=>{D.forEach(d=>{S[d.id].clear();$('c_'+d.id).checked=false;$('n_'+d.id).textContent='0';$('r_'+d.id).classList.add('z');$('c_'+d.id).disabled=true});showSel();log('Cleared.')};
 $('all').onclick=()=>{D.forEach(d=>{if(S[d.id].size)$('c_'+d.id).checked=true});showSel()};
 $('none').onclick=()=>{D.forEach(d=>$('c_'+d.id).checked=false);showSel()};
 
-/* ---------- scan whole boundary ---------- */
+/* ---------- scan ---------- */
 async function settle(){
   await Promise.race([new Promise(r=>map.once('render',r)),sleep(1000)]);
   const t=Date.now();do{await sleep(200)}while(!map.areTilesLoaded()&&Date.now()-t<20000);
@@ -374,20 +426,20 @@ async function scanAll(){
   if(!POLY.length||busy)return;
   busy=true;cancel=false;$('scan').disabled=true;$('stop').hidden=false;
   const bb=bbox();
-  // use zoom 13 for cadastral detail
-  map.jumpTo({center:[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2],zoom:13});await settle();
+  const z=currentState?Math.min(13,currentState.mz):12;
+  map.jumpTo({center:[(bb[0]+bb[2])/2,(bb[1]+bb[3])/2],zoom:z});await settle();
   const v=map.getBounds(),sw=(v.getEast()-v.getWest())*.85,sh=(v.getNorth()-v.getSouth())*.85,cells=[];
   for(let y=bb[1]+sh/2;y<bb[3]+sh/2;y+=sh)for(let x=bb[0]+sw/2;x<bb[2]+sw/2;x+=sw)if(hit(x,y,sw,sh))cells.push([x,y]);
   for(let i=0;i<cells.length&&!cancel;i++){
-    map.jumpTo({center:cells[i],zoom:13});await settle();collect();
-    log('Scanning '+(i+1)+' of '+cells.length+' screens...');
+    map.jumpTo({center:cells[i],zoom:z});await settle();collect();
+    log('Scanning '+(i+1)+' of '+cells.length+'...');
   }
   busy=false;$('stop').hidden=true;$('scan').disabled=false;showSel();
-  log((cancel?'Stopped. ':'Scan finished. ')+'Tick the layers you need and download.');
+  log((cancel?'Stopped. ':'Scan finished. ')+'Tick layers and download.');
 }
 $('scan').onclick=scanAll;$('stop').onclick=()=>cancel=true;
 
-/* ---------- exporters ---------- */
+/* ---------- export ---------- */
 const X=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 const cs=a=>a.map(p=>p[0]+','+p[1]+',0').join(' ');
 function kg(g){
@@ -404,7 +456,7 @@ const kc=(h,a)=>a+h.slice(5,7)+h.slice(3,5)+h.slice(1,3);
 function kml(items,nm){
   return'<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'+X(nm)+'</name>'+
   items.map(({l,feats})=>'<Style id="s_'+l.id+'"><LineStyle><color>'+kc(l.c,'ff')+'</color><width>2</width></LineStyle><PolyStyle><color>'+kc(l.c,'55')+'</color></PolyStyle></Style><Folder><name>'+X(l.n)+'</name>'+
-  feats.map(f=>{const p=f.properties;return'<Placemark><name>'+X(p.name||p.survey_no||p.v_name||l.n)+'</name><styleUrl>#s_'+l.id+'</styleUrl><ExtendedData>'+Object.entries(p).filter(([k,v])=>v!=null&&k!=='_c').map(([k,v])=>'<Data name="'+X(k)+'"><value>'+X(v)+'</value></Data>').join('')+'</ExtendedData>'+kg(f.geometry)+'</Placemark>'}).join('')+'</Folder>').join('')+'</Document></kml>';
+  feats.map(f=>{const p=f.properties;return'<Placemark><name>'+X(p.name||p.survey_no||l.n)+'</name><styleUrl>#s_'+l.id+'</styleUrl><ExtendedData>'+Object.entries(p).filter(([k,v])=>v!=null&&k!=='_c').map(([k,v])=>'<Data name="'+X(k)+'"><value>'+X(v)+'</value></Data>').join('')+'</ExtendedData>'+kg(f.geometry)+'</Placemark>'}).join('')+'</Folder>').join('')+'</Document></kml>';
 }
 function dbfFeats(feats){
   const keys=[],seen=new Set();
@@ -420,24 +472,19 @@ async function shpPack(items){
   const out=new JSZip();
   for(const{l,feats}of items){
     const d=dbfFeats(feats);
-    out.file(l.id+'_fields.txt','Shapefile field name = original attribute name\n'+Object.entries(d.map).map(([k,v])=>v+' = '+k).join('\n'));
+    out.file(l.id+'_fields.txt','Shapefile field = original\n'+Object.entries(d.map).map(([k,v])=>v+' = '+k).join('\n'));
     const fc={type:'FeatureCollection',features:d.out};
     const r=await shpwrite.zip(fc,{folder:l.id,outputType:'blob',types:{point:l.id+'_pt',polygon:l.id+'_poly',line:l.id+'_line'}});
     const inner=typeof r==='string'?await JSZip.loadAsync(r,{base64:true}):await JSZip.loadAsync(r);
-    for(const[name,en]of Object.entries(inner.files)){
-      if(en.dir)continue;out.file(name,await en.async('uint8array'));
-    }
+    for(const[name,en]of Object.entries(inner.files)){if(en.dir)continue;out.file(name,await en.async('uint8array'))}
   }
   return out.generateAsync({type:'blob'});
 }
 async function qgisPack(items,nm){
   const z=new JSZip(),rep=[];
-  for(const{l,feats}of items){
-    z.file(l.id+'.geojson',JSON.stringify({type:'FeatureCollection',features:feats}));
-    rep.push(l.n+': '+feats.length+' features');
-  }
+  for(const{l,feats}of items){z.file(l.id+'.geojson',JSON.stringify({type:'FeatureCollection',features:feats}));rep.push(l.n+': '+feats.length)}
   z.file('layers_report.txt',rep.join('\n'));
-  z.file('README.txt','Open the .geojson files in QGIS.\nSource: Bhuvan / Datameet via indianopenmaps.\n');
+  z.file('README.txt','Open .geojson in QGIS.\nSource: Bhuvan / state GIS / Datameet via indianopenmaps.\n');
   return z.generateAsync({type:'blob',compression:'DEFLATE'});
 }
 const EXT={geojson:'json',kml:'kml',kmz:'kmz'};
@@ -454,19 +501,18 @@ function save(blob,name){
 }
 $('dl').onclick=async()=>{
   if(busy)return;
-  const sel=picked();if(!sel.length){log('Tick at least one layer first.');return}
+  const selL=picked();if(!selL.length){log('Tick at least one layer.');return}
   busy=true;$('dl').disabled=true;
   try{
-    const items=sel.map(l=>({l,feats:[...S[l.id].values()]})),fmt=$('fmt').value,sep=$('sep').checked&&fmt!=='shp'&&fmt!=='qgis';
-    log('Building '+fmt.toUpperCase()+' file...');await sleep(30);
-    const base='kerala_'+AREANAME.replace(/\W+/g,'_');
-    if(fmt==='qgis'){save(await pack('qgis',items,base),base+'_qgis.zip');log('QGIS package downloaded.')}
+    const items=selL.map(l=>({l,feats:[...S[l.id].values()]})),fmt=$('fmt').value,sep=$('sep').checked&&fmt!=='shp'&&fmt!=='qgis';
+    log('Building '+fmt.toUpperCase()+'...');await sleep(30);
+    const base='india_'+(currentState?currentState.id+'_':'')+AREANAME.replace(/\W+/g,'_');
+    if(fmt==='qgis'){save(await pack('qgis',items,base),base+'_qgis.zip');log('QGIS package ready.')}
     else if(fmt==='shp')save(await pack('shp',items,base),base+'_shp.zip');
-    else if(sep){const z=new JSZip();for(const it of items){
-      z.file(it.l.id+'.'+EXT[fmt],await pack(fmt,[it],it.l.n));
-    }save(await z.generateAsync({type:'blob'}),base+'_layers.zip')}
+    else if(sep){const z=new JSZip();for(const it of items)z.file(it.l.id+'.'+EXT[fmt],await pack(fmt,[it],it.l.n));
+      save(await z.generateAsync({type:'blob'}),base+'_layers.zip')}
     else save(await pack(fmt,items,base),base+'.'+EXT[fmt]);
-    if(fmt!=='qgis')log('Downloaded '+items.reduce((s,i)=>s+i.feats.length,0).toLocaleString()+' features from '+items.length+' layers.');
+    if(fmt!=='qgis')log('Downloaded '+items.reduce((s,i)=>s+i.feats.length,0).toLocaleString()+' features.');
   }catch(e){log('Download failed: '+e.message)}
   busy=false;$('dl').disabled=false;
 };

@@ -173,10 +173,9 @@ const map=new maplibregl.Map({
     },
     layers:[
       {id:'osm',type:'raster',source:'osm'},
-      {id:'v-fill',type:'fill',source:'villages','source-layer':'bhuvan_villages',
-        paint:{'fill-color':'#7c3aed','fill-opacity':0.06}},
+      // Village: outline only (no fill) — matches desktop, no overlap blob
       {id:'v-line',type:'line',source:'villages','source-layer':'bhuvan_villages',
-        paint:{'line-color':'#7c3aed','line-width':1.2}}
+        paint:{'line-color':'#7c3aed','line-width':1.4,'line-opacity':0.9}}
     ]
   },
   center:[78.96,22.59],zoom:4.5
@@ -190,6 +189,7 @@ function removeCadastralLayers(){
   D[1].n='Cadastral parcels (select state)';
   S.cadastral.clear();
   refreshUI();showSel();
+  const ln=$('ln_cadastral');if(ln)ln.textContent=D[1].n;
 }
 
 function loadCadastral(st){
@@ -203,10 +203,9 @@ function loadCadastral(st){
     minzoom:0,maxzoom:st.mz,
     attribution:st.name+' cadastral · Datameet'
   });
-  map.addLayer({id:'c-fill',type:'fill',source:'cadastral','source-layer':st.sl,
-    paint:{'fill-color':'#b45309','fill-opacity':0.12}});
+  // Cadastral: outline only — no fill, so no overlap with village
   map.addLayer({id:'c-line',type:'line',source:'cadastral','source-layer':st.sl,
-    paint:{'line-color':'#b45309','line-width':0.7}});
+    paint:{'line-color':'#c2410c','line-width':0.6,'line-opacity':0.85}});
   D[1].sl=st.sl;
   D[1].n='Cadastral — '+st.name;
   S.cadastral.clear();
@@ -226,9 +225,11 @@ map.on('load',()=>{
   map.addLayer({id:'area-line',type:'line',source:'area',paint:{'line-color':'#f59e0b','line-width':3,'line-dasharray':[2,1]}});
   map.addLayer({id:'area-fill',type:'fill',source:'area',paint:{'fill-color':'#f59e0b','fill-opacity':0.12}});
   map.addSource('sel',{type:'geojson',data:EMPTY});
-  map.addLayer({id:'sel-fill',type:'fill',source:'sel',filter:['==',['geometry-type'],'Polygon'],paint:{'fill-color':['get','_c'],'fill-opacity':.35}});
-  map.addLayer({id:'sel-line',type:'line',source:'sel',filter:['!=',['geometry-type'],'Point'],paint:{'line-color':['get','_c'],'line-width':2}});
-  map.addLayer({id:'sel-pt',type:'circle',source:'sel',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':['get','_c'],'circle-radius':4,'circle-stroke-width':1,'circle-stroke-color':'#fff'}});
+  // Selection: outline only (no fill) so village + cadastral don't form one solid blob
+  map.addLayer({id:'sel-line',type:'line',source:'sel',filter:['!=',['geometry-type'],'Point'],
+    paint:{'line-color':['get','_c'],'line-width':2.2,'line-opacity':0.95}});
+  map.addLayer({id:'sel-pt',type:'circle',source:'sel',filter:['==',['geometry-type'],'Point'],
+    paint:{'circle-color':['get','_c'],'circle-radius':4,'circle-stroke-width':1,'circle-stroke-color':'#fff'}});
   map.addSource('draw',{type:'geojson',data:EMPTY});
   map.addLayer({id:'draw-line',type:'line',source:'draw',paint:{'line-color':'#0b6e5f','line-width':2.5,'line-dasharray':[1.5,1]}});
   map.addLayer({id:'draw-pts',type:'circle',source:'draw',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':'#0b6e5f','circle-radius':5,'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
